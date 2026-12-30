@@ -666,7 +666,9 @@ class Controller:
             result = self.open_steam()
             result["message"] = "Windows Steam is installed. Its window or updater is opening; sign in when it is ready."
             return result
-        installer = self.download_steam()
+        from bootstrap_runtime import setup_download
+        with setup_download("Windows Steam installer", DAOError):
+            installer = self.download_steam()
         support = self.prefix / "drive_c/dao-support"
         support.mkdir(parents=True, exist_ok=True)
         local_installer = support / "SteamSetup.exe"

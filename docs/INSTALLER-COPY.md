@@ -4,6 +4,17 @@ Copy snapshot: **0.2.0-beta.6** release-candidate source, 26 October 2026. The A
 
 ## Scope and reading guide
 
+Beta.8.1 adds download errors in [the runtime helper](../source/bootstrap_runtime.py).
+The component is the Sikarugir template, Sikarugir Wine engine or Windows Steam
+installer. A missing primary template gets one fallback attempt before the
+launcher shows an error.
+
+| Condition | Text |
+|---|---|
+| HTTP 404 or 410 | The {component} download is unavailable (HTTP {code}). Keep your game data folder and check for an update at https://github.com/Dr-Smth/OriginsLauncher/releases |
+| Other HTTP error | The {component} download failed (HTTP {code}). Try setup again later. |
+| Connection error | Could not download the {component}. Check your connection and retry setup. |
+
 Development-build addition (`0.2.0-beta.8-dev.1`, 29 October 2026): the main window
 now includes the following console control. The older catalogue below retains
 its stated snapshot scope; this addition is not in the published beta.7 app.

@@ -4,17 +4,16 @@ An unofficial macOS launcher for **Dragon Age: Origins**.
 
 It runs Steam and the game through Wine, without a Windows install/VM. The native app handles setup, launch and display settings.
 
-**[Download Origins Launcher for Apple Silicon](https://github.com/Dr-Smth/OriginsLauncher/releases/download/v0.2.0-beta.8/OriginsLauncher-0.2.0-beta.8-arm64-UNSIGNED-BETA.dmg)**
+**[Origins Launcher downloads for Apple Silicon](https://github.com/Dr-Smth/OriginsLauncher/releases)**
+
+For a new installation, choose the **.dmg** from **0.2.0-beta.8.1 or later**.
+The same release page lists the checksums, launcher source ZIP and matching
+audio and reverb source archives. If an older version fails during setup, see
+[Setup stops with HTTP 404](docs/TROUBLESHOOTING.md#setup-stops-with-http-404).
 
 This is an unsigned beta. macOS may block the first launch; follow the
 [Open Anyway instructions](docs/TROUBLESHOOTING.md#macos-will-not-open-a-downloaded-app)
 if you trust the download.
-
-[Release notes and known limitations](https://github.com/Dr-Smth/OriginsLauncher/releases/tag/v0.2.0-beta.8)
-· [Launcher source ZIP](https://github.com/Dr-Smth/OriginsLauncher/releases/download/v0.2.0-beta.8/OriginsLauncher-0.2.0-beta.8-source.zip)
-· [SHA-256 checksums](https://github.com/Dr-Smth/OriginsLauncher/releases/download/v0.2.0-beta.8/SHA256SUMS.txt)
-· [Audio component source](https://github.com/Dr-Smth/OriginsLauncher/releases/download/v0.2.0-beta.8/origins-audio-1.0.0-beta.1-source.tar.gz)
-· [Reverb component source](https://github.com/Dr-Smth/OriginsLauncher/releases/download/v0.2.0-beta.8/origins-reverb-1.0.0-beta.1-source.tar.gz)
 
 ## The App
 

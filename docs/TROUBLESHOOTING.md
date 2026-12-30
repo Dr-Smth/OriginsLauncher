@@ -1,5 +1,23 @@
 # Troubleshooting
 
+## Setup stops with HTTP 404
+
+Beta.6 through beta.8 request a Sikarugir file that has been removed. If
+**Set up & open Steam** shows `HTTP Error 404: Not Found` on a new installation,
+retrying the same version will keep requesting that file.
+
+1. Quit Origins Launcher. Keep `~/Library/Application Support/OriginsLauncher`
+   in place. It can contain Steam, game files and saves.
+2. Check [Releases](https://github.com/Dr-Smth/OriginsLauncher/releases) for
+   **0.2.0-beta.8.1 or later**. Once available, replace only **Origins Launcher.app**
+   in Applications.
+3. Open the new app and choose **Set up & open Steam** again.
+
+If Steam already opens, you can keep playing without repeating setup. If the
+new version still fails, include the launcher version and the exact error
+message in a [bug report](https://github.com/Dr-Smth/OriginsLauncher/issues/new/choose).
+Leave out account details and full logs.
+
 ## Steam is updating or no sign-in window appears
 
 Give the first update several minutes and keep Origins Launcher open; it can be

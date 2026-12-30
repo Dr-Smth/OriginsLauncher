@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bootstrap_runtime
@@ -133,6 +134,52 @@ class FreshSetupTests(unittest.TestCase):
             self.c.ensure_runtime()
         download.assert_called_once_with(self.root, self.c.downloads / "runtime-cache")
         self.assertEqual((self.c.prefix / "user.reg").read_text(), "WINE REGISTRY Version 2\n")
+
+    def test_both_templates_missing_reports_recovery_through_setup_command(self):
+        def missing(request, **kwargs):
+            raise HTTPError("https://example.org/asset?private=1", 404, "Not Found", {}, io.BytesIO())
+
+        with mock.patch.object(bootstrap_runtime.urllib.request, "build_opener") as opener, \
+                mock.patch.object(daoctl, "project_root", return_value=self.root), \
+                mock.patch.object(daoctl.Controller, "initialize") as initialize, \
+                contextlib.redirect_stdout(io.StringIO()) as stdout:
+            fetch = opener.return_value.open
+            fetch.side_effect = missing
+            self.assertEqual(daoctl.main(["setup"]), 1)
+        result = json.loads(stdout.getvalue())
+        self.assertFalse(result["ok"])
+        self.assertIn("Sikarugir template", result["message"])
+        self.assertIn("HTTP 404", result["message"])
+        self.assertIn("github.com/Dr-Smth/OriginsLauncher/releases", result["message"])
+        self.assertNotIn("private=1", result["message"])
+        self.assertEqual([call.args[0].full_url for call in fetch.call_args_list],
+                         [bootstrap_runtime.TEMPLATE["url"], bootstrap_runtime.FALLBACK_TEMPLATE["url"]])
+        self.assertEqual(list((self.c.downloads / "runtime-cache").iterdir()), [])
+        self.assertFalse(self.c.runtime.exists())
+        initialize.assert_not_called()
+
+    def test_missing_engine_reports_engine_without_retrying_template(self):
+        error = HTTPError(bootstrap_runtime.ENGINE["url"], 410, "Gone", {}, io.BytesIO())
+        with mock.patch.object(bootstrap_runtime, "template_archive",
+                              return_value=(self.root / "unused", bootstrap_runtime.TEMPLATE)), \
+                mock.patch.object(bootstrap_runtime, "archive_in_cache", side_effect=error) as fetch:
+            with self.assertRaisesRegex(daoctl.DAOError, "Sikarugir Wine engine.*HTTP 410"):
+                self.c.setup()
+        fetch.assert_called_once_with(self.c.downloads / "runtime-cache", bootstrap_runtime.ENGINE)
+        self.assertFalse(self.c.runtime.exists())
+
+    def test_missing_steam_installer_reports_steam_and_keeps_runtime(self):
+        self.runtime()
+        error = HTTPError(daoctl.STEAM_URL, 404, "Not Found", {}, io.BytesIO())
+        with mock.patch.object(display_settings.DisplaySettings, "_guard"), \
+                mock.patch.object(self.c, "initialize"), \
+                mock.patch.object(daoctl.urllib.request, "urlopen", side_effect=error), \
+                mock.patch.object(self.c, "run_batch") as launch:
+            with self.assertRaisesRegex(daoctl.DAOError, "Windows Steam installer.*HTTP 404"):
+                self.c.setup()
+        self.assertEqual(list(self.c.downloads.iterdir()), [])
+        self.assertTrue(self.c.runtime_ready())
+        launch.assert_not_called()
 
     def test_partial_runtime_is_preserved_and_not_initialized(self):
         self.c.runtime.mkdir(parents=True)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-beta.8.1 — Setup fix
+
+- Fix a first-run HTTP 404 after Sikarugir removed template 1.0.24. Fresh
+  downloads use 1.0.31 and try 1.0.30 if the first file is missing. Setup
+  verifies the size and SHA-256 of each archive before use.
+- Keep existing runtimes and reuse verified downloads from interrupted setups.
+- Identify which download failed and show how to recover.
+  See [Setup stops with HTTP 404](docs/TROUBLESHOOTING.md#setup-stops-with-http-404).
+
 ## 0.2.0-beta.8 — 31 October 2026
 
 - Add automatic DA:O-only reverb compatibility, independently of the existing

@@ -1,5 +1,25 @@
 # Release validation
 
+## Beta.8.1 — Local setup check, 30 December 2026
+
+On one Apple Silicon Mac running macOS 27.4, the packaged beta.8 helper
+reproduced the HTTP 404 in a disposable data folder. In that same folder,
+the beta.8.1 helper (build 8.4) downloaded and verified Sikarugir 1.0.31 and
+Wine 11.0_1, created a fresh prefix and launched Valve's SteamSetup.exe.
+The controller reported `steam_installing`. A second bootstrap preserved
+the runtime without accessing a new cache.
+
+With only the first URL redirected to the retired 1.0.24 asset in a test
+process, a real 404 triggered a verified 1.0.30 download and runtime assembly.
+The fallback runtime was not launched. A cached 1.0.24 archive separately
+passed integrity and path validation.
+
+All 420 launcher tests passed on Python 3.9.6 and bundled 3.14.9. The audio
+policy checks, 52 adapter cases and 54 reverb host cases passed.
+The check ended at the installer process. Window rendering, Steam sign-in,
+gameplay and the public download and Gatekeeper flow remain unverified for
+this build.
+
 ## Beta.8 — 31 October 2026
 
 This release combines DA:O-only reverb compatibility, the unchanged revision-10

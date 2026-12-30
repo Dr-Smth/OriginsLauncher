@@ -21,8 +21,10 @@ from __future__ import annotations
 
 import argparse
 from collections import deque
+from contextlib import contextmanager
 import ctypes
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -32,32 +34,64 @@ import sys
 import tarfile
 import tempfile
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 
 
-ASSETS = (
-    {
-        "name": "Template-1.0.24.tar.xz",
-        "root": "Template-1.0.24.app",
-        "url": "https://github.com/Sikarugir-App/Template/releases/download/v1.0/Template-1.0.24.tar.xz",
-        "sha256": "4b5f89eeb9ef139936bdfad33d9b420b05ea4597cb7d63376674f7a8e171321c",
-        "bytes": 96198448,
-    },
-    {
-        "name": "WS12WineSikarugir11.0_1.tar.xz",
-        "root": "wswine.bundle",
-        "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir11.0_1.tar.xz",
-        "sha256": "67e29fb3d74f363af39c69ba11f9b13a79812c5db07cf4748672658e4a200a0e",
-        "bytes": 167322744,
-    },
-)
+def _template(version: str, size: int, digest: str) -> dict:
+    name = f"Template-{version}.tar.xz"
+    return {
+        "name": name,
+        "root": f"Template-{version}.app",
+        "bytes": size,
+        "sha256": digest,
+        "url": f"https://github.com/Sikarugir-App/Template/releases/download/v1.0/{name}",
+    }
+
+
+TEMPLATE = _template("1.0.31", 103184164, "39f8d3ee1bfbb6f106cddef7a6106159b49d4ac5427e7f138f1284e7091a81f5")
+FALLBACK_TEMPLATE = _template("1.0.30", 93918968, "addfb59e7eebf19a8a5cd119f968c73c6ab81ef0b3f6b47d4ebc74383e920eca")
+# An interrupted beta.6–8 setup may already have this verified archive. It
+# was removed upstream, so it is eligible only for reuse from the local cache.
+LEGACY_TEMPLATE = {
+    "name": "Template-1.0.24.tar.xz",
+    "root": "Template-1.0.24.app",
+    "sha256": "4b5f89eeb9ef139936bdfad33d9b420b05ea4597cb7d63376674f7a8e171321c",
+    "bytes": 96198448,
+}
+ENGINE = {
+    "name": "WS12WineSikarugir11.0_1.tar.xz",
+    "root": "wswine.bundle",
+    "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir11.0_1.tar.xz",
+    "sha256": "67e29fb3d74f363af39c69ba11f9b13a79812c5db07cf4748672658e4a200a0e",
+    "bytes": 167322744,
+}
 MAX_MEMBERS = 20000
 MAX_EXPANDED_BYTES = 2 * 1024**3
 
 
 class BootstrapError(RuntimeError):
     pass
+
+
+@contextmanager
+def setup_download(component: str, error_type=BootstrapError):
+    """Show a recovery step in the launcher without exposing a redirected URL."""
+    try:
+        yield
+    except urllib.error.HTTPError as exc:
+        if exc.fp is not None:
+            exc.close()
+        if exc.code in (404, 410):
+            raise error_type(
+                f"The {component} download is unavailable (HTTP {exc.code}). "
+                "Keep your game data folder and check for an update at "
+                "https://github.com/Dr-Smth/OriginsLauncher/releases"
+            ) from exc
+        raise error_type(f"The {component} download failed (HTTP {exc.code}). Try setup again later.") from exc
+    except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.IncompleteRead) as exc:
+        raise error_type(f"Could not download the {component}. Check your connection and retry setup.") from exc
 
 
 def exists(path: Path) -> bool:
@@ -109,6 +143,24 @@ def archive_in_cache(cache: Path, asset: dict) -> Path:
         except FileExistsError:
             verify_archive(path, asset)
     return path
+
+
+def template_archive(cache: Path) -> tuple[Path, dict]:
+    """Keep each archive paired with its own digest and versioned app directory."""
+    for asset in (TEMPLATE, FALLBACK_TEMPLATE, LEGACY_TEMPLATE):
+        path = cache / asset["name"]
+        if exists(path):
+            verify_archive(path, asset)
+            return path, asset
+    try:
+        return archive_in_cache(cache, TEMPLATE), TEMPLATE
+    except urllib.error.HTTPError as exc:
+        # A missing release asset is recoverable. Never bypass a failed integrity check.
+        if exc.code not in (404, 410):
+            raise
+        if exc.fp is not None:
+            exc.close()
+    return archive_in_cache(cache, FALLBACK_TEMPLATE), FALLBACK_TEMPLATE
 
 
 def path_key(parts) -> str:
@@ -239,9 +291,13 @@ def bootstrap(project: Path, cache: Path, validate_only: bool = False) -> dict:
         raise BootstrapError("Use an explicit work/cache directory, not the home or filesystem root.")
     if not validate_only and destination.parent.is_symlink():
         raise BootstrapError("The runtime directory must not be a symlink.")
-    paths = [archive_in_cache(cache, asset) for asset in ASSETS]
+    with setup_download("Sikarugir template"):
+        template_path, template = template_archive(cache)
+    with setup_download("Sikarugir Wine engine"):
+        engine_path = archive_in_cache(cache, ENGINE)
+    archives = ((template_path, template), (engine_path, ENGINE))
     if validate_only:
-        counts = [extract_verified(path, asset, None) for path, asset in zip(paths, ASSETS)]
+        counts = [extract_verified(path, asset, None) for path, asset in archives]
         return {"ok": True, "status": "validated", "members": counts,
                 "message": "Both archive hashes and contained paths/links passed. No runtime extracted or executed."}
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -249,13 +305,13 @@ def bootstrap(project: Path, cache: Path, validate_only: bool = False) -> dict:
         raise BootstrapError("Cache and project must use the same filesystem for atomic installation.")
     with tempfile.TemporaryDirectory(prefix="dao-runtime-stage-", dir=cache) as temporary:
         stage = Path(temporary)
-        for path, asset in zip(paths, ASSETS):
+        for path, asset in archives:
             extract_verified(path, asset, stage)
-        app = stage / ASSETS[0]["root"]
+        app = stage / template["root"]
         support = app / "Contents/SharedSupport"
         if exists(support / "prefix") or exists(support / "wine"):
             raise BootstrapError("Unexpected existing prefix or engine in template.")
-        (stage / ASSETS[1]["root"]).rename(support / "wine")
+        (stage / ENGINE["root"]).rename(support / "wine")
         configure_runtime(app, destination)
         publish_exclusively(app, destination)
     return {"ok": True, "status": "created", "runtime": str(destination),

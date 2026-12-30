@@ -2,6 +2,7 @@
 import io
 import importlib.util
 import hashlib
+import json
 from pathlib import Path
 import plistlib
 import sys
@@ -9,6 +10,7 @@ import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 MODULE = Path(__file__).resolve().parents[1] / "bootstrap_runtime.py"
 spec = importlib.util.spec_from_file_location("bootstrap_runtime", MODULE)
@@ -66,6 +68,85 @@ class Containment(unittest.TestCase):
             self.assertEqual(len(b.safe_members(archive, "root")), 3)
 
 
+class RuntimeDownloads(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.cache = Path(directory.name)
+        opener = patch.object(b.urllib.request, "build_opener")
+        self.fetch = opener.start().return_value.open
+        self.addCleanup(opener.stop)
+
+    def test_runtime_pins_match_shipped_manifest(self):
+        manifest = json.loads((MODULE.parents[1] / "dependency-manifest.json").read_text())
+        for key, asset in (("runtime_template", b.TEMPLATE),
+                           ("runtime_template_fallback", b.FALLBACK_TEMPLATE),
+                           ("runtime_template_legacy_cache", b.LEGACY_TEMPLATE),
+                           ("wine_engine", b.ENGINE)):
+            entry = manifest[key]
+            with self.subTest(key=key):
+                for field in ("bytes", "sha256", "url"):
+                    self.assertEqual(asset.get(field), entry.get(field))
+                if key != "wine_engine":
+                    self.assertEqual(asset["root"], f"Template-{entry['version']}.app")
+                if "url" in entry:
+                    self.assertTrue(entry["url"].endswith("/" + asset["name"]))
+        self.assertNotIn("url", b.LEGACY_TEMPLATE)
+
+    def test_missing_template_fetches_verified_fallback_and_reuses_it(self):
+        data = b"fallback"
+        fallback = dict(b.FALLBACK_TEMPLATE, bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+        for code in (404, 410):
+            with self.subTest(code=code), patch.object(b, "FALLBACK_TEMPLATE", fallback):
+                self.fetch.reset_mock()
+                self.fetch.side_effect = [HTTPError(b.TEMPLATE["url"], code, "Gone", {}, None), io.BytesIO(data)]
+                cache = self.cache / str(code)
+                path, asset = b.template_archive(cache)
+                self.assertEqual(asset, fallback)
+                self.assertEqual(path.read_bytes(), data)
+                self.assertEqual(b.template_archive(cache), (path, fallback))
+                self.assertEqual([call.args[0].full_url for call in self.fetch.call_args_list],
+                                 [b.TEMPLATE["url"], fallback["url"]])
+                self.assertEqual(list(cache.iterdir()), [path])
+
+    def test_legacy_template_is_cache_only_and_must_match(self):
+        data = b"cached"
+        legacy = dict(b.LEGACY_TEMPLATE, bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+        path = self.cache / legacy["name"]
+        with patch.object(b, "LEGACY_TEMPLATE", legacy):
+            path.write_bytes(data)
+            self.assertEqual(b.template_archive(self.cache), (path, legacy))
+            path.write_bytes(b"wrong!")
+            with self.assertRaisesRegex(b.BootstrapError, "SHA256"):
+                b.template_archive(self.cache)
+            self.assertEqual(path.read_bytes(), b"wrong!")
+            self.fetch.assert_not_called()
+
+    def test_other_download_errors_do_not_switch_versions_or_leave_partial_files(self):
+        for error, message in ((HTTPError(b.TEMPLATE["url"], 503, "Busy", {}, None), "HTTP 503"),
+                               (URLError("offline"), "connection"), (TimeoutError(), "connection"),
+                               (io.BytesIO(b"truncated"), "Wrong archive size")):
+            with self.subTest(message=message):
+                self.fetch.reset_mock()
+                self.fetch.side_effect = [error]
+                with self.assertRaisesRegex(b.BootstrapError, message):
+                    b.bootstrap(self.cache / "project", self.cache)
+                self.fetch.assert_called_once()
+                self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_corrupt_download_is_never_published_or_retried(self):
+        for name in ("TEMPLATE", "FALLBACK_TEMPLATE"):
+            asset = dict(getattr(b, name), bytes=4, sha256=hashlib.sha256(b"good").hexdigest())
+            failures = [] if name == "TEMPLATE" else [HTTPError(b.TEMPLATE["url"], 404, "Gone", {}, None)]
+            with self.subTest(name=name), patch.object(b, name, asset):
+                self.fetch.reset_mock()
+                self.fetch.side_effect = failures + [io.BytesIO(b"evil")]
+                with self.assertRaisesRegex(b.BootstrapError, "SHA256"):
+                    b.bootstrap(self.cache / "project", self.cache)
+                self.assertEqual(self.fetch.call_count, len(failures) + 1)
+                self.assertEqual(list(self.cache.iterdir()), [])
+
+
 class Publication(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "darwin", "uses macOS renamex_np")
     def test_tiny_end_to_end_bootstrap_without_running_runtime(self):
@@ -90,7 +171,7 @@ class Publication(unittest.TestCase):
                         archive.addfile(member, io.BytesIO(content))
                 assets.append({"name": path.name, "root": top, "url": "https://invalid.example/unused",
                                "bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
-            with patch.object(b, "ASSETS", tuple(assets)):
+            with patch.object(b, "FALLBACK_TEMPLATE", assets[0]), patch.object(b, "ENGINE", assets[1]):
                 result = b.bootstrap(root / "project", cache)
                 destination = Path(result["runtime"])
                 self.assertEqual(result["status"], "created")

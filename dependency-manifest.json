@@ -12,11 +12,24 @@
     "distribution": "bundled in built app; not in source archive"
   },
   "runtime_template": {
+    "version": "1.0.31",
+    "url": "https://github.com/Sikarugir-App/Template/releases/download/v1.0/Template-1.0.31.tar.xz",
+    "sha256": "39f8d3ee1bfbb6f106cddef7a6106159b49d4ac5427e7f138f1284e7091a81f5",
+    "bytes": 103184164,
+    "distribution": "downloaded directly from upstream on explicit setup; not bundled"
+  },
+  "runtime_template_fallback": {
+    "version": "1.0.30",
+    "url": "https://github.com/Sikarugir-App/Template/releases/download/v1.0/Template-1.0.30.tar.xz",
+    "sha256": "addfb59e7eebf19a8a5cd119f968c73c6ab81ef0b3f6b47d4ebc74383e920eca",
+    "bytes": 93918968,
+    "distribution": "reuse verified cache or download from upstream if the primary template returns HTTP 404 or 410"
+  },
+  "runtime_template_legacy_cache": {
     "version": "1.0.24",
-    "url": "https://github.com/Sikarugir-App/Template/releases/download/v1.0/Template-1.0.24.tar.xz",
     "sha256": "4b5f89eeb9ef139936bdfad33d9b420b05ea4597cb7d63376674f7a8e171321c",
     "bytes": 96198448,
-    "distribution": "downloaded directly from upstream on explicit setup; not bundled"
+    "distribution": "verified local cache only"
   },
   "wine_engine": {
     "version": "WS12WineSikarugir11.0_1",

@@ -62,7 +62,7 @@ the installer. See [reverb source and build instructions](reverb-compat/README.m
 
 | Component | Official source | Licence/provenance note |
 | --- | --- | --- |
-| Sikarugir template 1.0.24 | [Template releases](https://github.com/Sikarugir-App/Template/releases/tag/v1.0) | A mixed-licence upstream wrapper. Its terms are not replaced by ours. |
+| Sikarugir template 1.0.31 (fallback 1.0.30, cached 1.0.24) | [Template releases](https://github.com/Sikarugir-App/Template/releases/tag/v1.0) | A mixed-licence upstream wrapper. Its terms are not replaced by ours. |
 | WS12WineSikarugir11.0_1 | [Engine releases](https://github.com/Sikarugir-App/Engines/releases/tag/v1.0) | Wine is LGPL; the engine contains downstream changes and supporting components. |
 | Windows Steam | [Valve installer](https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe), [Steam agreement](https://store.steampowered.com/agreement/) | Proprietary client, obtained from Valve. The user signs in and acquires game content through Steam. |
 | Dragon Age: Origins and prerequisites | User's Steam library; [game EULA](https://store.steampowered.com/eula/eula_47810) | Game, DLC, assets and shipped Microsoft/NVIDIA installers are not included in this repository or launcher distribution. |

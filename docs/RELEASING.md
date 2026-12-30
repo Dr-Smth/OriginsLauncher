@@ -5,10 +5,14 @@ unsigned beta, and a Developer ID-signed, notarized release. A source release ca
 be made separately. Publishing source or building a package does not establish
 that the app has passed the fresh-install checks below.
 
-The release being prepared is **0.2.0-beta.7**, app version `0.2.0`. Record the
-exact build number from the final app's Info.plist with its validation evidence.
-It adds automatic audio compatibility and optional 4 GB memory support; see
-[the beta.7 validation record](RELEASE_STATUS.md#beta7--29-october-2026).
+**0.2.0-beta.8.1** uses app version `0.2.0`, build `8.4`. See the
+[setup checks and limitations](RELEASE_STATUS.md). Before publishing, check
+both template URLs and the engine URL in `dependency-manifest.json` against
+the official release assets. An existing cache can hide a removed download.
+Use an empty temporary cache for `bootstrap_runtime.py --validate-only` to
+check the primary download. Verify the fallback separately. If a file changes,
+review its contents and licence before updating the size and SHA-256 in both
+the manifest and the bootstrap helper.
 
 The already published **0.2.0-beta.6** uses app version `0.2.0`, build `6`.
 It updates Aberrant Ink’s separately licensed artwork terms: unchanged official
